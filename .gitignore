@@ -1,0 +1,49 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+*.log
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# VS Code
+.vscode/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# --- Project data & artifacts ---
+# Ignore all data by default (datasets can be huge)
+/data/**
+# Keep small mapping/reference files
+!/data/cvss_mapping.csv
+!/data/README.md
+
+# Processed artifacts and model pickles
+**/artifacts/
+*.pkl
+*.joblib
+
+# Cache/test
+.pytest_cache/
+.mypy_cache/
+.cache/
+coverage.xml
+htmlcov/
+
+# Node/tooling (in case of future UI)
+node_modules/
+
+# Temporary
+*.tmp
+*.bak

@@ -1,0 +1,9 @@
+Attack,Average_CVSS
+DoS,6.3
+DDoS,6.97
+PortScan,5.6
+Brute Force,7.22
+Web Attack,5.55
+Bot,6.84
+Infiltration,
+Heartbleed,7.5

@@ -1,0 +1,6 @@
+ML_BASED_IDS
+
+References:
+CVSS scoring system: https://www.first.org/cvss/v4-0/specification-document
+A Survey on Cyber Security IDS using ML Methods: https://ieeexplore.ieee.org/abstract/document/9432210/
+Definition of an IDS: https://www.ibm.com/think/topics/intrusion-detection-system
