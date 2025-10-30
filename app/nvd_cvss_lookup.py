@@ -2,10 +2,12 @@ import os, time, csv, requests
 from typing import Dict, Iterable, List, Optional
 
 NVD_API = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-API_KEY = "112cba99-190a-4d41-9b13-4338a1d46774"
+API_KEY = os.getenv("NVD_API_KEY", "")  # Use environment variable instead of hard-coding
 
 def _nvd_get(cves: List[str]) -> dict:
     headers = {"apiKey": API_KEY} if API_KEY else {}
+    # Be a good client
+    headers["User-Agent"] = "ml-ids/1.0 (+https://local)"
     params = []
     for c in cves:
         params.append(("cveId", c))

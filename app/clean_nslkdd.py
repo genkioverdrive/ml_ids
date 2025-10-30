@@ -4,10 +4,13 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.model_selection import train_test_split
 import joblib
 import os
+import json
+from pathlib import Path
 
-DATA_TRAIN = './../data/NSLKDD/train/KDDTrain+.txt'
-DATA_TEST = './../data/NSLKDD/test/KDDTest+.txt'
-SAVE_DIR = './../data/processed/NSL-KDD'
+ROOT = Path(__file__).resolve().parents[1]
+DATA_TRAIN = ROOT / 'data' / 'NSLKDD' / 'train' / 'KDDTrain+.txt'
+DATA_TEST = ROOT / 'data' / 'NSLKDD' / 'test' / 'KDDTest+.txt'
+SAVE_DIR = ROOT / 'data' / 'processed' / 'NSL-KDD'
 os.makedirs(SAVE_DIR, exist_ok=True)
 
 print("[1] Loading NSL-KDD data...")
@@ -26,8 +29,8 @@ cols = [
     'dst_host_srv_rerror_rate','label','difficulty'
 ]
 
-df_train = pd.read_csv(DATA_TRAIN, names=cols, sep=',', engine='python')
-df_test = pd.read_csv(DATA_TEST, names=cols, sep=',', engine='python')
+df_train = pd.read_csv(str(DATA_TRAIN), names=cols, sep=',', engine='python')
+df_test = pd.read_csv(str(DATA_TEST), names=cols, sep=',', engine='python')
 
 print(f"Train shape: {df_train.shape}, Test shape: {df_test.shape}")
 
@@ -65,11 +68,14 @@ scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
 X_test = scaler.transform(X_test)
 
-# Save processed data
-pd.DataFrame(X_train).to_csv(os.path.join(SAVE_DIR, "X_train.csv"), index=False)
-pd.DataFrame(X_test).to_csv(os.path.join(SAVE_DIR, "X_test.csv"), index=False)
-pd.DataFrame(y_train).to_csv(os.path.join(SAVE_DIR, "y_train.csv"), index=False)
-pd.DataFrame(y_test).to_csv(os.path.join(SAVE_DIR, "y_test.csv"), index=False)
-joblib.dump(scaler, os.path.join(SAVE_DIR, "scaler.pkl"))
+# Save processed data with feature names
+feature_names = list(X_full.columns)
+pd.DataFrame(X_train, columns=feature_names).to_csv(str(SAVE_DIR / "X_train.csv"), index=False)
+pd.DataFrame(X_test, columns=feature_names).to_csv(str(SAVE_DIR / "X_test.csv"), index=False)
+pd.DataFrame(y_train, columns=["label"]).to_csv(str(SAVE_DIR / "y_train.csv"), index=False)
+pd.DataFrame(y_test, columns=["label"]).to_csv(str(SAVE_DIR / "y_test.csv"), index=False)
+with open(SAVE_DIR / "feature_names.json", "w", encoding="utf-8") as f:
+    json.dump(feature_names, f, indent=2)
+joblib.dump(scaler, SAVE_DIR / "scaler.pkl")
 
-print("✅ NSL-KDD preprocessing complete and saved to data/nsl_processed/")
+print("✅ NSL-KDD preprocessing complete and saved to data/processed/NSL-KDD")

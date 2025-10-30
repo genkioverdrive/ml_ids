@@ -4,51 +4,147 @@
   <meta charset="utf-8">
   <title>ML-based IDS Dashboard</title>
   <style>
-    body { font-family: system-ui, Arial, sans-serif; margin: 24px; }
-    textarea { width: 100%; height: 140px; }
-    pre { background: #111; color: #0f0; padding: 12px; overflow: auto; }
-    .row { display: flex; gap: 12px; align-items: center; }
-    button { padding: 6px 12px; }
+    :root { --bg:#0b1b2b; --card:#11263a; --accent:#29b6f6; --text:#e6f1ff; --muted:#a9c1d9; --ok:#2ecc71; --warn:#f1c40f; --crit:#e74c3c; }
+    body { font-family: system-ui, Arial, sans-serif; margin: 24px; background: var(--bg); color: var(--text); }
+    .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .card { background: var(--card); border-radius:12px; padding:16px; margin-top:16px; box-shadow: 0 4px 20px rgba(0,0,0,.2); }
+    .btn { background: var(--accent); color:#002233; border:0; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+    .btn:disabled { opacity:.6; cursor:default; }
+    select, input[type=file] { background:#0a1a28; color:var(--text); border:1px solid #234; border-radius:8px; padding:8px; }
+    .kv { margin:6px 0; }
+    .kv b { color: var(--muted); margin-right:6px; }
+    .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-weight:700; }
+    .sev-Low { background:#0e3; color:#013; }
+    .sev-Medium { background:#fd5; color:#320; }
+    .sev-High { background:#f85; color:#310; }
+    .sev-Critical { background:#f44; color:#310; }
+    .sev-Unknown { background:#789; color:#001; }
+    ul { margin:6px 0 0 18px; }
+    .muted { color: var(--muted); }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:12px; }
+    .small { font-size:.9em; }
   </style>
-</head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  </head>
 <body>
   <h2>ML-based IDS (Supervised + Anomaly + CVSS)</h2>
-  <div class="row">
-    <label>Dataset:</label>
-    <select id="dataset">
-      <option value="CICIDS2017">CICIDS2017</option>
-      <option value="NSL-KDD">NSL-KDD</option>
-    </select>
-    <button id="btnHealth">Health</button>
+
+  <div class="card">
+    <div class="row">
+      <label>Dataset</label>
+      <select id="dataset">
+        <option value="CICIDS2017">CICIDS2017</option>
+        <option value="NSL-KDD">NSL-KDD</option>
+      </select>
+      <button id="btnHealth" class="btn">Health</button>
+    </div>
+    <div id="metaHint" class="muted small" style="margin-top:6px"></div>
+    <div class="grid" style="margin-top:12px;">
+      <div>
+        <h3>Random sample</h3>
+        <p class="muted small">Pick a random row from X_test/y_test and render a readable result.</p>
+        <button id="btnRandom" class="btn">Predict Random</button>
+      </div>
+      <div>
+        <h3>Upload a sample</h3>
+        <p class="muted small">Upload a single-row CSV (X_train order) or JSON array of numbers.</p>
+        <div class="row">
+          <input id="fileInput" type="file" accept=".csv,application/json" />
+          <button id="btnUpload" class="btn">Upload & Predict</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <p>Paste a feature vector (array of numbers) in the exact order of X_train.csv columns:</p>
-  <textarea id="features">[0, 0, 0, 0]</textarea>
-  <div class="row">
-    <button id="btnPredict">Predict</button>
-  </div>
-
-  <h3>Response</h3>
-  <pre id="out">{}</pre>
+  <div id="result" class="card" style="display:none;"></div>
 
   <script>
-    const out = document.getElementById("out");
-    document.getElementById("btnHealth").onclick = async () => {
+    const $ = (s) => document.querySelector(s);
+    const result = $("#result");
+
+    function sevPill(sev) {
+      const cls = `pill sev-${sev || 'Unknown'}`;
+      return `<span class="${cls}">${sev || 'Unknown'}</span>`;
+    }
+
+    function renderOutput(data) {
+      // Special-case health payloads to avoid showing meaningless prediction shells
+      if (data && data.status === 'ok' && data.datasets) {
+        result.style.display = 'block';
+        const rows = Object.entries(data.datasets).map(([name, v]) =>
+          `<li><b>${name}</b> — ${v.ready ? 'Ready' : 'Not ready'} · features: ${v.feature_count ?? 'N/A'} · SHAP: ${v.has_shap ? 'yes' : 'no'}</li>`
+        ).join('');
+        result.innerHTML = `<div class="kv"><b>Health</b></div><ul>${rows}</ul>`;
+        return;
+      }
+      if (data.error) {
+        result.style.display = 'block';
+        result.innerHTML = `<div class="kv"><b>Error</b> ${data.error}</div>`;
+        return;
+      }
+  const exp = Array.isArray(data.explanation) ? data.explanation.slice(0,10) : [];
+      const anomaly = data.anomaly || {};
+      const cvss = (data.cvss === null || data.cvss === undefined) ? 'N/A' : Number(data.cvss).toFixed(2);
+      const risk = (data.risk !== undefined) ? Number(data.risk).toFixed(3) : 'N/A';
+      const pAtk = (data.attack_probability !== undefined) ? Number(data.attack_probability).toFixed(3) : 'N/A';
+      const gt = (data.ground_truth && (data.ground_truth.text || data.ground_truth.id !== undefined)) ? (data.ground_truth.text ?? data.ground_truth.id) : 'N/A';
+      const source = data.source || 'manual';
+
+      result.style.display = 'block';
+      const expHtml = exp.length
+        ? `<div class="kv"><b>Top factors</b><ul>${exp.map(e => {
+              const val = (e.value !== undefined && e.value !== null) ? ` (value=${Number(e.value).toFixed(3)}, ${e.direction||''})` : '';
+              return `<li>${e.feature}${val}: <b>${Number(e.impact).toFixed(4)}</b></li>`;
+            }).join('')}</ul></div>`
+        : `<div class="kv"><b>Top factors</b> <span class="muted">Not available</span></div>`;
+
+      result.innerHTML = `
+        <div class="kv"><b>Dataset</b> ${data.dataset || 'N/A'} <span class="muted small">(${source})</span></div>
+        <div class="kv"><b>Predicted label</b> ${data.predicted_label_text || data.predicted_label_id} <span class="muted small">(id=${data.predicted_label_id})</span></div>
+        <div class="kv"><b>Ground truth</b> ${gt}</div>
+        <div class="kv"><b>Attack probability</b> ${pAtk}</div>
+        <div class="kv"><b>Anomaly</b> IF=${Number(anomaly.isolation_forest ?? NaN).toFixed(3)}, AE=${Number(anomaly.autoencoder ?? NaN).toFixed(3)}</div>
+        <div class="kv"><b>Risk (fused)</b> ${risk}</div>
+        <div class="kv"><b>CVSS</b> ${cvss} ${sevPill(data.severity)}</div>
+        ${expHtml}
+        ${data.summary ? `<div class="kv"><b>Summary</b> ${data.summary}</div>` : ''}
+      `;
+    }
+
+    async function refreshMeta() {
+      const ds = $("#dataset").value;
+      const r = await fetch(`/meta?dataset=${encodeURIComponent(ds)}`);
+      const j = await r.json();
+      const el = $("#metaHint");
+      if (j.feature_count) {
+        el.textContent = `Expected features: ${j.feature_count}`;
+      } else {
+        el.textContent = `Artifacts for ${ds} not ready.`;
+      }
+    }
+
+    $("#dataset").onchange = refreshMeta;
+    $("#btnHealth").onclick = async () => {
       const r = await fetch("/health");
-      out.textContent = JSON.stringify(await r.json(), null, 2);
+      renderOutput(await r.json());
     };
-    document.getElementById("btnPredict").onclick = async () => {
-      const dataset = document.getElementById("dataset").value;
-      let features;
-      try { features = JSON.parse(document.getElementById("features").value); }
-      catch (e) { out.textContent = "Features must be valid JSON array."; return; }
-      const r = await fetch("/predict", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dataset, features })
-      });
-      out.textContent = JSON.stringify(await r.json(), null, 2);
+    $("#btnRandom").onclick = async () => {
+      const dataset = $("#dataset").value;
+      const r = await fetch("/predict/random", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataset }) });
+      renderOutput(await r.json());
     };
+    $("#btnUpload").onclick = async () => {
+      const dataset = $("#dataset").value;
+      const f = $("#fileInput").files[0];
+      if (!f) { renderOutput({ error: "Please choose a file" }); return; }
+      const fd = new FormData();
+      fd.append("dataset", dataset);
+      fd.append("file", f);
+      const r = await fetch("/predict/upload", { method: "POST", body: fd });
+      renderOutput(await r.json());
+    };
+
+    refreshMeta();
   </script>
 </body>
 </html>
