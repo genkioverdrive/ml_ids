@@ -2,8 +2,32 @@ Attack,Average_CVSS
 DoS,6.3
 DDoS,6.97
 PortScan,5.6
-Brute Force,7.22
+Brute Force,7.2
 Web Attack,5.55
-Bot,6.84
-Infiltration,
+Bot,6.82
 Heartbleed,7.5
+Injection,7.21
+Cross-Site Scripting,4.67
+Malware,6.78
+Ransomware,7.49
+Spyware,7.36
+Trojan,7.34
+Worm,6.56
+Virus,6.17
+Phishing,5.85
+Backdoor,8.78
+Exploit,7.27
+Keylogger,6.55
+Rootkit,
+SQL Injection,
+XSS,5.72
+Man-in-the-Middle,5.55
+Session Hijacking,6.55
+DNS Spoofing,
+Password Attack,6.55
+Data Breach,
+Privilege Escalation,7.72
+Malvertising,9.8
+Insider Threat,
+Click Fraud,
+Cryptomining,
